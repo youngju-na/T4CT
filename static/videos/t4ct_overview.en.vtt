@@ -1,0 +1,239 @@
+WEBVTT
+
+00:00:00.350 --> 00:00:03.330
+A robot policy can keep
+information in memory,
+
+00:00:03.330 --> 00:00:05.520
+and still ignore it when it acts.
+
+00:00:06.150 --> 00:00:09.050
+When the cue disappears
+and objects rearrange,
+
+00:00:09.050 --> 00:00:12.180
+only memory reveals
+which target to act on.
+
+00:00:13.900 --> 00:00:17.150
+This is T4CT: test-time training to act.
+
+00:00:19.600 --> 00:00:25.020
+With flow matching alone, a probe decodes
+the cue from memory at 97 percent,
+
+00:00:25.020 --> 00:00:29.020
+yet only 39 percent of
+actions reach the right cube.
+
+00:00:29.200 --> 00:00:32.000
+When we swap the stored
+memory on the real robot,
+
+00:00:32.000 --> 00:00:35.110
+this baseline follows it in 2 of 9 runs.
+
+00:00:35.110 --> 00:00:37.400
+T4CT follows it in all 9.
+
+00:00:38.300 --> 00:00:42.800
+A memory-conditioned flow policy
+gives its action expert three inputs:
+
+00:00:42.800 --> 00:00:46.870
+the current view, the memory,
+and a noised copy of the action.
+
+00:00:47.050 --> 00:00:51.060
+During training, the noised action can
+hint at the answer once the noise is
+
+00:00:51.060 --> 00:00:55.010
+low, and the moving arm can
+reveal it a few frames later.
+
+00:00:55.010 --> 00:00:57.870
+That leaves memory useful
+mainly at high noise,
+
+00:00:57.870 --> 00:00:59.400
+near the decision.
+
+00:00:59.600 --> 00:01:02.860
+At test time, the choice
+is made from pure noise,
+
+00:01:02.860 --> 00:01:06.690
+right when the cubes appear, and only
+a small share of training encouraged
+
+00:01:06.690 --> 00:01:08.550
+acting on memory there.
+
+00:01:09.500 --> 00:01:12.650
+On RememberColor5, even at half noise,
+
+00:01:12.650 --> 00:01:17.300
+the target cube is 81 percent
+predictable from the noised action alone.
+
+00:01:17.450 --> 00:01:23.750
+Two frames into the motion, the current
+camera view also reveals it at 97 percent.
+
+00:01:23.900 --> 00:01:28.750
+That leaves an estimated 8 to 13 percent
+of training samples where memory can
+
+00:01:28.750 --> 00:01:30.300
+lower the loss.
+
+00:01:31.500 --> 00:01:36.100
+T4CT keeps a small memory inside each
+layer of the vision-language model,
+
+00:01:36.100 --> 00:01:38.400
+and trains it while the robot acts.
+
+00:01:38.600 --> 00:01:41.500
+Each frame becomes keys and values.
+
+00:01:41.500 --> 00:01:44.950
+The memory is updated by a
+small regression that fits them,
+
+00:01:44.950 --> 00:01:48.270
+while keeping a decayed copy
+of what it already holds.
+
+00:01:48.500 --> 00:01:51.480
+To recall, the current
+scene forms queries,
+
+00:01:51.480 --> 00:01:54.700
+and reading the memory returns
+features of earlier frames,
+
+00:01:54.700 --> 00:01:56.550
+such as the hidden cue.
+
+00:01:57.500 --> 00:02:01.530
+A light readout decoder then predicts
+the action from the current view and the
+
+00:02:01.530 --> 00:02:05.050
+recalled memory, with no
+noised action to copy.
+
+00:02:05.050 --> 00:02:09.280
+So at the decision, it is the
+memory that can lower this loss.
+
+00:02:09.500 --> 00:02:13.150
+Its error flows back through the
+reads and the earlier writes,
+
+00:02:13.150 --> 00:02:16.250
+teaching the memory what to
+store and how to read it.
+
+00:02:17.200 --> 00:02:21.180
+Flow generation then starts from
+this readout plus a little noise.
+
+00:02:21.180 --> 00:02:25.700
+The memory picks the mode, and the
+action expert refines the motion.
+
+00:02:27.000 --> 00:02:34.800
+In simulation, T4CT averages 85.6 percent
+on MIKASA-Robo-VLA and 78.4 percent
+
+00:02:34.800 --> 00:02:36.530
+on RMBench.
+
+00:02:36.800 --> 00:02:41.700
+With the same trained memory, starting
+the flow from Gaussian noise reaches 35
+
+00:02:41.700 --> 00:02:47.120
+percent on RMBench. Starting from
+the readout reaches 78.4 percent,
+
+00:02:47.120 --> 00:02:50.120
+and 64.7 with two steps.
+
+00:02:51.400 --> 00:02:54.810
+We trace five cue colors
+from memory to action.
+
+00:02:54.810 --> 00:02:58.020
+Each dot is one episode.
+In both policies,
+
+00:02:58.020 --> 00:03:01.220
+the stored memory and the
+retrieved read separate the colors,
+
+00:03:01.220 --> 00:03:03.330
+even after a memory swap.
+
+00:03:03.550 --> 00:03:06.790
+The actions differ. With
+flow matching alone,
+
+00:03:06.790 --> 00:03:09.400
+39 percent of runs reach the cued cube,
+
+00:03:09.400 --> 00:03:12.440
+and 16 percent after a swap. With T4CT,
+
+00:03:12.440 --> 00:03:15.230
+96 and 95 percent do.
+
+00:03:15.450 --> 00:03:20.600
+Changing only the noise changes the
+baseline's target in 56 percent of cases,
+
+00:03:20.600 --> 00:03:23.120
+and changing the memory in 11 percent.
+
+00:03:23.120 --> 00:03:26.950
+For T4CT, it is 1
+percent and 99 percent.
+
+00:03:28.300 --> 00:03:31.590
+On a real dual-arm robot,
+in Restore the Layout,
+
+00:03:31.590 --> 00:03:36.020
+T4CT puts both cubes back in
+their slots in 23 of 24 trials,
+
+00:03:36.020 --> 00:03:39.150
+compared with 4 of 24 for MemBodied.
+
+00:03:39.700 --> 00:03:44.530
+In Press by Hidden Digits, T4CT presses
+the counted buttons correctly in 13 of
+
+00:03:44.530 --> 00:03:46.200
+18 trials.
+
+00:03:50.700 --> 00:03:55.160
+In Recall the Hidden Color, T4CT picks
+the cube matching the hidden cue in 19
+
+00:03:55.160 --> 00:03:56.830
+of 20 trials.
+
+00:03:59.900 --> 00:04:03.860
+We also show qualitative
+examples with unseen cue colors,
+
+00:04:03.860 --> 00:04:08.050
+dim lighting, and extra objects,
+without additional training.
+
+00:04:09.300 --> 00:04:11.250
+Thank you for watching.
