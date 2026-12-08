@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T4CT: Learning to Act from Test-Time Associative Memory</title>
+<meta name="description" content="T4CT trains test-time associative memory for vision-language-action policies through an action readout, and starts flow generation from that readout.">
+<meta property="og:title" content="T4CT: Learning to Act from Test-Time Associative Memory">
+<meta property="og:description" content="Vision-language-action policies can retain past cues yet fail to use them when selecting actions. T4CT trains test-time associative memory through an action readout and initializes flow generation from that readout.">
+<meta property="og:image" content="https://youngju-na.github.io/T4CT/static/img/fig1_teaser_real.jpg">
+<meta property="og:url" content="https://youngju-na.github.io/T4CT/">
+<meta name="twitter:image" content="https://youngju-na.github.io/T4CT/static/img/fig1_teaser_real.jpg">
+<link rel="canonical" href="https://youngju-na.github.io/T4CT/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="static/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="static/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="font-link" href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..800;1,14..32,400..800&family=IBM+Plex+Mono:wght@400;500&family=STIX+Two+Text:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/style.css">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
+<script>try { var t = localStorage.getItem("t4ct-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+
+<header class="nav" id="top">
+  <div class="scroll-track" aria-hidden="true"><div class="scroll-bar" id="scroll-bar"></div></div>
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="T4CT, back to top">T4CT</a>
+    <nav aria-label="Sections">
+      <a href="#video">Video</a>
+      <a href="#overview">Overview</a>
+      <a href="#problem">Analysis</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#robot">Real robot</a>
+      <a href="#citation">Citation</a>
+    </nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================== HERO & FEATURED OVERVIEW VIDEO ============================== -->
+<section class="hero wrap">
+  <h1><span class="t4ct">T<span class="four">4</span>CT</span>: Learning to Act from <span class="nw">Test-Time</span> Associative Memory</h1>
+  <div class="authors">
+    <p class="names">
+      <a href="https://youngju-na.github.io/">Youngju Na</a>
+      <a href="https://alex6095.github.io/">Sangmin Lee</a>
+      <a href="https://taegeunyang.github.io/">Taegeun Yang</a>
+      <a href="https://xodus777.github.io/">Taeyeon Kim</a>
+      <a href="https://nautilus-a.github.io/">Sebin Lee</a>
+      <a href="https://zoomin-lee.github.io/">Jumin Lee</a>
+      <a href="https://yoonkicho.github.io/">Yoonki Cho</a>
+      <span class="nw"><a href="https://sgvr.kaist.ac.kr/~sungeui/">Sung-Eui Yoon</a><sup>†</sup></span>
+    </p>
+    <p class="affil"><a class="inst" href="https://sgvr.kaist.ac.kr/">KAIST</a><span class="sep">·</span><sup>†</sup>Corresponding author</p>
+  </div>
+
+  <div class="hero-bar">
+    <div class="release" role="group" aria-label="Paper, code and model">
+      <!-- release:buttons -->
+      <a class="res" href="https://arxiv.org/abs/2611.40505"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5 17.5 20.5" stroke="#b31b1b" stroke-width="3.6" stroke-linecap="round"/><path d="M17.5 3.5 6.5 20.5" stroke="#9aa0a8" stroke-width="2.4" stroke-linecap="round"/></svg>arXiv</a>
+      <span class="res is-soon" aria-disabled="true"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Code <span class="soon">soon</span></span>
+      <span class="res is-soon" aria-disabled="true"><span class="ico emoji" aria-hidden="true">🤗</span>Model <span class="soon">soon</span></span>
+      <!-- /release:buttons -->
+      <a class="res" href="#citation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5A2 2 0 0 1 7.5 3H19v14.5H7.5a2 2 0 0 0-2 2zM5.5 19.5a2 2 0 0 0 2 2H19M9 7.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>BibTeX</a>
+    </div>
+  </div>
+
+  <!-- Featured Research Overview Video right at the top -->
+  <div class="card overview-video" id="video">
+    <div class="videobox" id="overview-box">
+      <video id="main-video" src="static/videos/t4ct_overview.mp4" poster="static/videos/t4ct_overview.jpg" controls playsinline preload="metadata">
+        <track kind="captions" srclang="en" label="English" src="static/videos/t4ct_overview.en.vtt">
+      </video>
+      <button class="bigplay" id="main-play" type="button" aria-label="Play research overview video">
+        <span class="play-tri" aria-hidden="true"></span>
+        <span>Play overview video</span>
+        <span class="play-dur">4:17</span>
+      </button>
+      <div class="video-actions">
+        <button class="ccbtn" id="main-cc" type="button" aria-pressed="false" aria-label="Captions" title="Captions">CC</button>
+        <button class="soundplay" id="main-sound" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Play with sound</span>
+        </button>
+      </div>
+    </div>
+    <div class="chapter-strip" id="chapter-strip" role="group" aria-label="Video chapters">
+      <button type="button" class="chap active" data-t="0">
+        <span class="chap-top"><span class="chap-num">01</span><span class="chap-time">0:00</span></span>
+        <b>The problem</b>
+        <span class="chap-desc">Remembering a cue versus acting on it</span>
+      </button>
+      <button type="button" class="chap" data-t="35.6">
+        <span class="chap-top"><span class="chap-num">02</span><span class="chap-time">0:35</span></span>
+        <b>Why it happens</b>
+        <span class="chap-desc">Hints that make memory rarely needed in training</span>
+      </button>
+      <button type="button" class="chap" data-t="97.6">
+        <span class="chap-top"><span class="chap-num">03</span><span class="chap-time">1:37</span></span>
+        <b>Method</b>
+        <span class="chap-desc">Test-time training to act</span>
+      </button>
+      <button type="button" class="chap" data-t="171.4">
+        <span class="chap-top"><span class="chap-num">04</span><span class="chap-time">2:51</span></span>
+        <b>Results</b>
+        <span class="chap-desc">Simulation benchmarks and analysis</span>
+      </button>
+      <button type="button" class="chap" data-t="216.2">
+        <span class="chap-top"><span class="chap-num">05</span><span class="chap-time">3:36</span></span>
+        <b>Real robot</b>
+        <span class="chap-desc">Three memory tasks on a dual-arm robot</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ONE TRIAL ON THE ROBOT ============================== -->
+<!-- ============================== OVERVIEW ============================== -->
+<section class="section" id="overview">
+  <div class="wrap">
+    <p class="label">Overview</p>
+    <h2>Summary</h2>
+    <div class="overview-summary">
+      <dl class="summary">
+        <div>
+          <dt><span class="sum-idx">01</span>Problem</dt>
+          <dd>A policy can retain a past cue in memory without acting on it. For memory-conditioned FM, a baseline with the backbone and memory of T4CT that is trained with the flow-matching (FM) loss alone, a linear probe decodes the cue color from the memory read with <b>97%</b> accuracy on RememberColor5, whereas <b>39%</b> of its actions reach the cued cube (chance level: 20%).</dd>
+        </div>
+        <div>
+          <dt><span class="sum-idx">02</span>Analysis</dt>
+          <dd>In flow-matching training, the action expert receives the demonstrated action chunk interpolated with noise. Except at high noise levels, this interpolant reveals the intended choice, which reduces the incentive to learn how action selection depends on memory. We refer to this as the <em>interpolant shortcut</em>.</dd>
+        </div>
+        <div>
+          <dt><span class="sum-idx">03</span>Method</dt>
+          <dd>T4CT trains test-time associative memory through an <em>action readout</em>: a lightweight decoder predicts the action chunk from the current observation and the retrieved memory, without access to the noised action. Flow generation is then initialized from the readout, and the action expert refines it into the executed chunk.</dd>
+        </div>
+      </dl>
+      <details class="abstract" id="abstract">
+        <summary>Abstract</summary>
+        <p>Vision-language-action policies can retain past cues yet fail to use them when selecting actions. Our analysis identifies one source of this gap: partially noised training actions can reveal the intended choice during flow-matching training, reducing the incentive to learn how action selection depends on memory. We propose T4CT, which trains test-time associative memory through an action readout and uses this readout to initialize flow generation. An action readout predicts a chunk from the current observation and retrieved memory without access to the noised training action. Our analysis indicates that direct readout supervision drives cue-guided action selection, while initializing the flow from the readout pairs that choice with continuous refinement to improve over starting from a Gaussian source. Across MIKASA-Robo-VLA and RMBench, T4CT achieves competitive or higher average success than prior memory-augmented baselines, and we further evaluate it on real-world non-Markovian manipulation tasks.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PROBLEM ============================== -->
+<section class="section alt" id="problem">
+  <div class="wrap">
+    <p class="label">Analysis</p>
+    <h2>When memory goes unused</h2>
+    <p class="lead">Two signals available during flow-matching training can reveal a history-dependent choice without memory: the noised action given to the action expert, and the current observation once the motion has begun.</p>
+
+    <div class="claims">
+      <div>
+        <h3>The interpolant shortcut</h3>
+        <p>Flow-matching training interpolates the demonstrated chunk <var>a</var>* with Gaussian noise, <span class="math"><i>x</i><sub><i>τ</i></sub> = (1 − <i>τ</i>) <i>a</i>* + <i>τε</i></span>, and gives this interpolant to the action expert. On RememberColor5, a classifier that receives only the interpolant identifies the target cube with <b>81%</b> accuracy at <span class="nw"><var>τ</var> = 0.5</span> (chance level: 20%).</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p>The flow time <var>τ</var> sets the noise level, and the interpolant is pure noise only at <span class="nw"><var>τ</var> = 1</span>. At every smaller <var>τ</var>, it retains part of the demonstrated action. In RememberColor5, a color cue disappears and five cubes are rearranged, so at the frame where the cubes appear only memory indicates which cube to reach. Because the interpolant already reveals the target at moderate noise, the training loss can decrease with little reliance on the cue in memory.</p>
+          </div>
+        </details>
+      </div>
+      <div>
+        <h3>What the current observation reveals</h3>
+        <p>The current observation can also reveal the choice once the robot begins to act on it. A linear probe on the current image and robot state identifies the selected cube at chance level (20%) when the cubes appear, and reaches <b>97%</b> accuracy two frames later.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p>As the arm approaches a cube, its configuration indicates which cube the demonstrator selected. Predicting the continuation of an ongoing movement may therefore rely less on memory than deciding which movement to initiate.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="card explorer" id="shortcut">
+      <div class="ex-map">
+        <div class="map-panel">
+          <div class="ex-head">
+            <b>Memory gain per action coordinate</b>
+            <span id="gain-instructions">Darker cells indicate a larger reduction of the training loss from knowing the target. Drag the point, or use the arrow keys.</span>
+          </div>
+          <div class="gain-axes">
+            <span class="gain-y-label" aria-hidden="true">Frames after the cubes appear</span>
+            <div class="gain-y-ticks" aria-hidden="true"></div>
+            <div class="gain-plot">
+              <canvas id="gainmap" aria-hidden="true"></canvas>
+              <div id="gain-points" role="grid" aria-label="Memory gain by flow time and frame" aria-describedby="gain-instructions"></div>
+              <span class="gain-marker" aria-hidden="true"></span>
+              <span class="gain-hint" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 1.2 5.6 3.9h1.7v3.4H3.9V5.6L1.2 8l2.7 2.4V8.7h3.4v3.4H5.6L8 14.8l2.4-2.7H8.7V8.7h3.4v1.7L14.8 8l-2.7-2.4v1.7H8.7V3.9h1.7z" fill="currentColor"/></svg>Drag the point</span>
+            </div>
+            <div class="gain-x-ticks" aria-hidden="true"></div>
+            <span class="gain-x-label" aria-hidden="true">Flow time <var>τ</var></span>
+          </div>
+          <div class="legend"><span>0</span><span class="ramp"></span><span id="gain-max">0.18</span></div>
+          <div class="ex-gain">
+            <span id="gain-label">Gain</span>
+            <output id="gain-value" aria-labelledby="gain-label">0.068</output>
+            <span id="gain-here">Flow time 0.5, frame 0</span>
+          </div>
+          <div class="ex-presets" role="group" aria-label="Quick presets">
+            <button type="button" data-col="0" data-frame="0">High noise (τ = 0.9, f = 0)</button>
+            <button type="button" data-col="2" data-frame="0" class="on">Half noise (τ = 0.5, f = 0)</button>
+            <button type="button" data-col="2" data-frame="2">In motion (τ = 0.5, f = 2)</button>
+          </div>
+        </div>
+        <div class="ex-grid">
+          <div class="ex-panel">
+            <div class="ex-head"><b>Noised action <var>x</var><sub><var>τ</var></sub></b><span>Action chunks at the selected flow time and frame, with two noise draws per demonstration. Dot colors denote the position of the target cube, not its color.</span></div>
+            <div class="scatter-wrap">
+              <canvas id="scatter" aria-label="t-SNE of noised action chunks at the selected flow time and frame, colored by the position of the target cube"></canvas>
+              <div class="scatter-key" aria-hidden="true">
+                <span>Target slot (left → right)</span>
+                <i style="background:#8E3E8C"></i><i style="background:#2E5CB8"></i><i style="background:#368A47"></i><i style="background:#C89520"></i><i style="background:#C83B32"></i>
+              </div>
+            </div>
+            <div class="readout" id="tau-read">
+              <p class="note" id="tau-note"></p>
+              <p class="big-line"><span class="big" id="acc-val">81%</span><span class="small">of targets named from <var>x</var><sub><var>τ</var></sub> alone</span></p>
+              <div class="mini-meter" aria-hidden="true"><div class="mini-fill" id="acc-bar" style="width:81%"></div><i class="mini-chance" style="left:20%"></i></div>
+            </div>
+            <div class="ex-cap">
+              <p>Each point is one noised action chunk in a t-SNE projection computed for the selected flow time and frame. The percentage is the cross-validated accuracy of identifying the target from the noised action alone.</p>
+              <details class="more">
+                <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+                <div class="more-body">
+                  <p class="ex-note">At high noise, this accuracy approaches 29%, the share of the most common target position. Frame 0 reproduces the values reported in the paper, and frames 1 to 6 are computed in the same way.</p>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div class="ex-panel">
+            <div class="ex-head"><b>Current observation</b><span>Top and wrist views at the selected frame in one RememberColor5 demonstration. Its target is the lime cube.</span></div>
+            <div class="obs-views">
+              <figure><div class="obs-picture" id="obs-top"><img src="static/img/rc5/top_0.jpg" alt="Top camera view at frame 0" width="512" height="512"></div><figcaption>Top camera</figcaption></figure>
+              <figure><div class="obs-picture" id="obs-wrist"><img src="static/img/rc5/wrist_0.jpg" alt="Wrist camera view at frame 0" width="512" height="512"></div><figcaption>Wrist camera</figcaption></figure>
+            </div>
+            <div class="readout" id="frame-read">
+              <p class="note" id="frame-note"></p>
+              <p class="big-line"><span class="big" id="probe-val">20%</span><span class="small">of targets named from the current image and robot state</span></p>
+              <div class="mini-meter" aria-hidden="true"><div class="mini-fill" id="probe-bar" style="width:20%"></div><i class="mini-chance" style="left:20%"></i></div>
+            </div>
+            <p class="ex-cap">The percentage is the accuracy of a linear probe on the top and wrist images and robot state at that frame, cross-validated over the demonstrations. Chance is 20%.</p>
+          </div>
+        </div>
+      </div>
+      <div class="ex-how">
+        <div class="ex-claim">
+          <h3>Narrow decision window</h3>
+          <p>Memory can reduce the training loss only by the information that the interpolant and the current observation do not already provide. The map shows this quantity, the <em>memory gain</em>. It concentrates within a narrow <em>decision window</em>, at high noise and in the first frames of a movement. Under the flow-time distribution of π<sub>0.5</sub>, the base policy of T4CT, an estimated <b class="nw">8 to 13%</b> of training samples fall where the cue can reduce the loss.</p>
+        </div>
+        <div class="ex-calc">
+          <h4>Estimating the memory gain</h4>
+          <div class="eq-card">
+            <p class="eq"><i>G</i>(<i>τ</i>) = <i>R</i><sub>0</sub>(<i>τ</i>) − <i>R</i><sub><i>m</i></sub>(<i>τ</i>) = <i>τ</i><sup>−2</sup> 𝔼‖<i>μ</i><sub><i>m</i></sub> − <i>μ</i><sub>0</sub>‖<sup>2</sup></p>
+            <p class="where"><var>R</var><sub>0</sub>, <var>R</var><sub><var>m</var></sub>: best achievable loss without and with memory. <var>μ</var><sub>0</sub>, <var>μ</var><sub><var>m</var></sub>: the corresponding best estimates of the demonstrated action.</p>
+          </div>
+          <details class="more">
+            <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+            <div class="more-body">
+              <ol>
+                <li>The target position is treated as an oracle memory. At each frame, the demonstrated action chunks are modeled as a mixture of five Gaussians, one per target position, for which the optimal flow-matching loss can be computed directly.</li>
+                <li>The gain at flow time <var>τ</var> is the difference between two optimal flow-matching losses: that of a predictor given only the noised action, which must infer the target, and that of a predictor that is also given the target.</li>
+                <li>The current observation enters through the probe of the panel above. Its output at each frame serves as the belief of the first predictor about the target before it receives the noised action, so the gain decreases as the observation reveals the target.</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== METHOD ============================== -->
+<section class="section" id="method">
+  <div class="wrap">
+    <p class="label">Method</p>
+    <h2>T4CT: test-time training to act</h2>
+    <div class="intro2">
+      <div>
+        <p class="lead">T4CT separates memory supervision from flow-based trajectory refinement.</p>
+        <p class="prose">The readout decoder does not receive the noised action, so the interpolant shortcut is unavailable to it. At the frames where the choice is made, its loss can decrease only if the memory carries the cue. Flow generation then starts from the readout and refines it into the executed motion.</p>
+      </div>
+      <dl class="defs">
+        <div><dt>Base policy</dt><dd>π<sub>0.5</sub></dd></div>
+        <div><dt>Memory</dt><dd>Adds about 0.5% to the parameter count.</dd></div>
+        <div><dt>Training</dt><dd>Each policy on a single H100 or H200 GPU.</dd></div>
+      </dl>
+    </div>
+
+    <figure class="card fig">
+      <a class="zoom" href="static/img/fig3_grounded_ttt.jpg" target="_blank" rel="noopener"><img src="static/img/fig3_grounded_ttt.jpg" alt="Overview of T4CT: (a) test-time associative memory with fast weights written by key-value regression, (b) a readout decoder that predicts an action chunk from the current observation and memory, (c) a flow that starts from the readout and refines it." loading="lazy" width="2914" height="912"></a>
+      <figcaption><span><b>Architecture of T4CT.</b> Fast weights inside the VLM store past observations, an action readout supervises retrieval without seeing the noised action, and flow generation starts from the readout.</span><a href="static/img/fig3_grounded_ttt.jpg" target="_blank" rel="noopener">Enlarge figure</a></figcaption>
+    </figure>
+
+    <div class="card stages" id="stages">
+      <div class="stage-tabs" role="tablist" aria-label="Stages of T4CT">
+        <button type="button" role="tab" id="stage-tab-a" aria-controls="stage-panel" aria-selected="true" tabindex="0" data-stage="0"><span class="stage-n">(a)</span><span class="stage-copy"><b>Test-time regression</b><span>Fast weights keep past frames</span></span><i class="stage-time" aria-hidden="true"></i></button>
+        <button type="button" role="tab" id="stage-tab-b" aria-controls="stage-panel" aria-selected="false" tabindex="-1" data-stage="1"><span class="stage-n">(b)</span><span class="stage-copy"><b>Deterministic readout</b><span>The readout trains what is kept</span></span><i class="stage-time" aria-hidden="true"></i></button>
+        <button type="button" role="tab" id="stage-tab-c" aria-controls="stage-panel" aria-selected="false" tabindex="-1" data-stage="2"><span class="stage-n">(c)</span><span class="stage-copy"><b>Memory-initialized flow</b><span>The flow starts from the readout</span></span><i class="stage-time" aria-hidden="true"></i></button>
+      </div>
+      <div class="stage-panel" id="stage-panel" role="tabpanel" aria-labelledby="stage-tab-a">
+        <div class="stage-text">
+        <div class="stage-copy-block" data-stage="0">
+          <h3>Test-time regression</h3>
+          <p>Each VLM layer maintains fast weights that serve as an associative memory. At every policy call, they are updated by closed-form key–value regression on the current frame, and they are reset at the start of each episode. Scene-conditioned queries read the memory before the current frame is written, so each read contains only past information.</p>
+          <div class="eqbox">
+            <p class="eq"><i>S</i><sub><i>t</i></sub> = argmin<sub><i>S</i></sub> ‖<i>K</i><sub><i>t</i></sub><i>S</i> − <i>V</i><sub><i>t</i></sub>‖<span class="ss"><sup>2</sup><sub>Λ</sub></span> + ‖<i>S</i> − <i>γ</i><sub><i>t</i></sub><i>S</i><sub><i>t</i>−1</sub>‖<sup>2</sup></p>
+            <p class="where"><var>K</var>, <var>V</var>: keys and values of the current frame. <span class="math">Λ</span>: weight per token. <var>γ</var>: how much of the old memory is kept.</p>
+          </div>
+        </div>
+        <div class="stage-copy-block" data-stage="1" hidden>
+          <h3>Learning to act via deterministic readout</h3>
+          <p>A three-layer transformer decoder predicts the action chunk from the current observation and the memory read, without the noised action. The readout loss is backpropagated through the reads and the earlier writes across consecutive policy calls, which supervises what the memory stores and retrieves.</p>
+          <div class="eqbox">
+            <p class="eq"><i>â</i><sub><i>t</i></sub> = <i>D</i><sub><i>ψ</i></sub>(<i>o</i><sub><i>t</i></sub>, <i>m</i><sub><i>t</i></sub>), &nbsp; ℒ<sub>readout</sub> = ‖<i>â</i><sub><i>t</i></sub> − <i>a</i><span class="ss"><sup>*</sup><sub><i>t</i></sub></span>‖<sup>2</sup></p>
+            <p class="where"><var>o</var>: current observation. <var>m</var>: memory read. <var>a</var>*: demonstrated chunk.</p>
+          </div>
+        </div>
+        <div class="stage-copy-block" data-stage="2" hidden>
+          <h3>Memory-initialized flow (MIF)</h3>
+          <p>Flow generation starts from the readout with small Gaussian noise rather than from a standard Gaussian source. The action expert refines the selected action into the executed chunk, which retains the expressiveness of flow matching for contact and timing.</p>
+          <div class="eqbox">
+            <p class="eq"><i>x</i><sub>1</sub> = sg(<i>â</i><sub><i>t</i></sub>) + <i>σε</i>, &nbsp; <i>σ</i> = 0.1</p>
+            <p class="where"><var>x</var><sub>1</sub>: where the flow starts. sg stops the gradient. <var>ε</var>: Gaussian noise. <var>σ</var>: its scale.</p>
+          </div>
+        </div>
+        </div>
+        <figure class="stage-fig">
+          <p class="stage-kicker"><span id="stage-phase">Schematic</span></p>
+          <svg id="stage-svg" viewBox="0 0 560 320" role="img" aria-labelledby="stage-cap"></svg>
+          <figcaption id="stage-cap">Each call reads the memory first, then writes the current frame. The cue written at the first call is still there when a cube must be chosen.</figcaption>
+          <div class="vctl stage-controls">
+            <button type="button" class="pp" id="stage-pause">Pause</button>
+            <input type="range" id="stage-scrub" min="0" max="1000" value="0" aria-label="Animation position">
+            <button type="button" id="stage-replay">Replay</button>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RESULTS ============================== -->
+<section class="section alt" id="results">
+  <div class="wrap">
+    <p class="label">Experimental results</p>
+    <h2>Evaluation on simulation benchmarks</h2>
+    <div class="intro2">
+      <div>
+        <p class="lead">T4CT attains an average success rate of <b>85.6%</b> on MIKASA-Robo-VLA, comparable to the regression-based μVLA (84.0%), and <b>78.4%</b> on RMBench, compared with 67.9% for EventVLA.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">On MIKASA-Robo-VLA, the flow-matching baselines range from 36.4% to 51.4%. The largest differences appear on RememberColor5 and RememberShapeAndColor3x3, which require matching an earlier visual cue to objects after rearrangement. On these two tasks, T4CT attains 96% and 84%, whereas the other flow-matching memory policies attain at most 24% and 16%.</p>
+            <p class="prose">On RMBench, T4CT and EventVLA, an explicit keyframe baseline, perform similarly on the tasks that require one past observation (81.6% and 79.0%) and differ more on the tasks that depend on the outcomes of several earlier steps (74.5% and 54.0%).</p>
+          </div>
+        </details>
+      </div>
+      <dl class="defs">
+        <div><dt>MIKASA-Robo-VLA</dt><dd>One policy trained on five tasks whose cue is visible only early in the episode.</dd></div>
+        <div><dt>RMBench</dt><dd>One policy per task on nine bimanual tasks. Five need one past observation, M(1), and four need the outcome of several earlier steps, M(n).</dd></div>
+        <div><dt>Protocol</dt><dd>Success rate in %, over 50 evaluation episodes per task.</dd></div>
+      </dl>
+    </div>
+
+    <div class="card bench" id="bench">
+      <div class="bench-top">
+        <div class="seg" role="tablist" aria-label="Benchmark">
+          <button role="tab" aria-selected="true" data-bench="mikasa">MIKASA-Robo-VLA</button>
+          <button role="tab" aria-selected="false" data-bench="rmbench">RMBench</button>
+        </div>
+        <div class="seg seg-sm" id="bench-cols" role="tablist" aria-label="Column"></div>
+      </div>
+      <div class="bars" id="bench-bars"></div>
+      <p class="bench-foot" id="bench-foot"></p>
+    </div>
+
+    <h3 class="h3">Does memory guide action selection?</h3>
+    <div class="grid2 fig-wide">
+      <div>
+        <p class="prose">On RememberColor5, we trace the cue from the stored memory to the executed action for T4CT and for memory-conditioned FM. As a counterfactual intervention, we also replace the memory of a policy with that of an episode with a different cue.</p>
+        <div class="card tcard">
+          <table class="cmp">
+            <thead><tr><th></th><th>Memory-cond. FM</th><th class="ours">T4CT</th></tr></thead>
+            <tbody>
+              <tr><td>Cue color decoded from the memory read</td><td>97%</td><td class="ours">100%</td></tr>
+              <tr><td>Actions that reach the cued cube <small>chance 20%</small></td><td>39%</td><td class="ours">96%</td></tr>
+              <tr><td>Actions that follow a swapped-in memory</td><td>16%</td><td class="ours">95%</td></tr>
+              <tr><td>Target cube changes with a new noise draw</td><td>56%</td><td class="ours">1%</td></tr>
+              <tr><td>Target cube changes with a new memory</td><td>11%</td><td class="ours">99%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="prose">Both policies retain the cue in memory. For the baseline, the selected target depends more on the initial noise than on the memory, whereas for T4CT it depends on the memory.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">For the baseline, resampling the noise changes the target cube in 56% of cases, and replacing the memory changes it in 11%. For T4CT, the corresponding rates are 1% and 99%.</p>
+            <p class="prose">Resetting the memory of T4CT before every call, at evaluation only, lowers success from 85.6% to 33.2% on MIKASA-Robo-VLA and from 78.4% to 1.3% on RMBench, which suggests that its performance relies on the accumulated memory.</p>
+          </div>
+        </details>
+      </div>
+      <figure class="card mr" id="memrepr">
+        <svg id="mr-svg" viewBox="0 0 1000 640" role="img" aria-label="From memory to action on RememberColor5: (a) the cue stored in memory, (b) the cue read back, (c) the cube each memory's actions reach, (d) how often the target cube changes with a new noise draw or a new memory, for memory-conditioned FM and T4CT."></svg>
+        <div class="mr-foot">
+          <p class="mr-key"><span class="mr-k"><i style="background:#c76c70"></i><i style="background:#8bab62"></i><i style="background:#6998c6"></i><i style="background:#e0b861"></i><i style="background:#9c6d9e"></i>color = cue in memory</span><span class="mr-k"><i class="dot"></i>original</span><span class="mr-k"><i class="ring"></i>swapped in</span><span class="mr-k"><i class="ln"></i>to the cued cube</span><span class="mr-k"><i class="ln grey"></i>to another cube</span></p>
+          <button type="button" class="mr-replay" id="mr-replay">Replay</button>
+        </div>
+        <figcaption><span><b>From memory to action on RememberColor5.</b> The 78 frames with all five cubes in view, drawn from the data of Fig. 5 in the paper. Numbers: ● original memory, ○ memory swapped in from an episode with a different cue.</span><a href="static/img/fig_memory_repr.png" target="_blank" rel="noopener">Paper figure</a></figcaption>
+      </figure>
+    </div>
+
+    <div class="grid2 lower">
+      <div>
+        <h3 class="h3">Ablation studies</h3>
+        <div class="card tcard">
+          <table class="abl" id="abl">
+            <thead><tr><th>MIKASA-Robo-VLA</th><th>RC5</th><th>RSC</th><th>SGP</th><th>TIB</th><th>IM</th><th>Avg.</th></tr></thead>
+            <tbody>
+              <tr class="ours"><td>T4CT <small>full, gradient through 2 calls</small></td><td>96</td><td>84</td><td>98</td><td>98</td><td>52</td><td>85.6</td></tr>
+              <tr><td>no associative memory <small>reset every call, in training too</small></td><td>16</td><td>6</td><td>34</td><td>86</td><td>38</td><td>36.0</td></tr>
+              <tr><td>no readout loss</td><td>20</td><td>22</td><td>90</td><td>90</td><td>42</td><td>52.8</td></tr>
+              <tr class="grp-end"><td>no memory-initialized flow</td><td>96</td><td>80</td><td>98</td><td>90</td><td>40</td><td>80.8</td></tr>
+              <tr><td>gradient through 1 call</td><td>88</td><td>36</td><td>98</td><td>90</td><td>36</td><td>69.6</td></tr>
+              <tr><td>gradient through 4 calls</td><td>92</td><td>74</td><td>100</td><td>96</td><td>46</td><td>81.6</td></tr>
+              <tr class="grp-end"><td>gradient through 8 calls</td><td>94</td><td>68</td><td>96</td><td>86</td><td>26</td><td>74.0</td></tr>
+              <tr><td>memory-conditioned FM</td><td>8</td><td>18</td><td>98</td><td>84</td><td>36</td><td>48.8</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="prose">Without the readout loss, the memory is trained by flow matching alone, and average success decreases from 85.6% to 52.8%.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">Because the readout reads the memory before the current write, supervising that write requires backpropagation through at least two calls. Extending the window from one call to two raises success from 69.6% to 85.6%, while windows of four and eight calls yield lower success than two.</p>
+          </div>
+        </details>
+      </div>
+      <div>
+        <h3 class="h3">Flow refinement and initialization</h3>
+        <p class="prose">With readout supervision and a Gaussian source (the <span class="nw">“no memory-initialized flow”</span> row), the policy attains 80.8% on MIKASA-Robo-VLA. The difference is larger on RMBench, where longer action chunks are executed.</p>
+        <div class="card nfe" id="nfe">
+          <div class="seg seg-sm" role="tablist" aria-label="Task group">
+            <button role="tab" aria-selected="true" data-g="all">Nine tasks</button>
+            <button role="tab" aria-selected="false" data-g="m1">M(1)</button>
+            <button role="tab" aria-selected="false" data-g="mn">M(n)</button>
+          </div>
+          <svg id="nfe-svg" viewBox="0 0 520 300" role="img" aria-label="RMBench success across flow steps"></svg>
+          <p class="nfe-legend" id="nfe-legend"></p>
+        </div>
+        <p class="prose">The chart compares T4CT with the same policy trained and evaluated from a Gaussian source.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">Executing the readout directly, without flow refinement, attains 30.9% over the nine RMBench tasks. Ten flow steps from the readout attain 78.4% on the same checkpoints, compared with 35.3% from a Gaussian source. With two flow steps, T4CT already exceeds the Gaussian source with ten.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== REAL ROBOT ============================== -->
+<section class="section" id="robot">
+  <div class="wrap">
+    <p class="label">Real robot</p>
+    <h2>Real-world manipulation</h2>
+    <div class="intro2">
+      <div>
+        <p class="lead">On three tasks in which the cue disappears before the arms move, T4CT succeeds in <b class="nw">23 of 24</b>, <b class="nw">13 of 18</b>, and <b class="nw">19 of 20</b> trials. Memory-free π<sub>0.5</sub> and MemBodied remain near chance level.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">EventVLA performs well on Restore, where keyframes can preserve the return locations, and is at chance level on Recall, where the remembered cue must be matched to a shuffled location. In Press, a policy must track the presses already made to determine when to stop, and the baselines sometimes press an incorrect number of times or continue pressing.</p>
+          </div>
+        </details>
+      </div>
+      <dl class="defs">
+        <div><dt>Robot and inputs</dt><dd>Dual-arm AgileX Cobot Magic. Each policy receives the three camera images, the joint state, and the instruction.</dd></div>
+        <div><dt>Policies</dt><dd>T4CT, π<sub>0.5</sub>, MemBodied, and EventVLA, all starting from the same π<sub>0.5</sub> checkpoint. MemBodied and EventVLA add their memory to π<sub>0.5</sub> as described in their papers.</dd></div>
+        <div><dt>Training data</dt><dd>The same teleoperated demonstrations for all four, 96, 45, and 48 for the three tasks.</dd></div>
+      </dl>
+    </div>
+
+    <div class="hero-feature robot-trial" id="trial">
+      <div class="hero-context">
+        <h3>One trial of Recall the Hidden Color</h3>
+        <p class="hero-intro">A purple cue is shown and then covered before the arm moves, so the policy must remember it to pick the matching cube.</p>
+        <ol class="recall-steps" aria-label="Moments in one real-robot trial">
+          <li><button type="button" data-frame="shown" data-alt="A purple cue cube sits alone on the table." aria-pressed="false"><b>Cue shown</b><span>A purple cue cube is presented.</span></button></li>
+          <li><button type="button" data-frame="hidden" data-alt="The cue is under a cup. Four cubes are on the table. The inset shows the original purple cue." aria-pressed="false"><b>Cue covered</b><span>A cup covers the cue, and four cubes are placed on the table.</span></button></li>
+          <li><button type="button" data-frame="picked" data-alt="The gripper holds the purple cube. The inset shows the original purple cue." aria-pressed="true"><b>Cube picked</b><span>T4CT grasps the purple cube among the four.</span></button></li>
+        </ol>
+      </div>
+      <figure class="recall-film card" id="recall-film">
+        <div class="recall-view">
+          <img src="static/img/recall-picked.jpg" alt="The gripper holds the purple cube. The inset shows the original purple cue." width="904" height="664">
+          <video src="static/videos/hero_recall.mp4" poster="static/img/recall-picked.jpg" controls playsinline muted preload="none" aria-label="Recall the Hidden Color, real-robot trial at twice the original speed" hidden></video>
+        </div>
+        <figcaption>
+          <span class="recall-rate">Real robot, 2× playback</span>
+          <a class="recall-play" href="static/videos/hero_recall.mp4">Play full clip</a>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="card realbars" id="realbars"></div>
+
+    <div class="card player" id="player">
+      <div class="player-top">
+        <div class="seg" role="tablist" aria-label="Task" id="task-tabs">
+          <button role="tab" aria-selected="true" data-task="restore">Restore</button>
+          <button role="tab" aria-selected="false" data-task="press">Press</button>
+          <button role="tab" aria-selected="false" data-task="recall">Recall</button>
+        </div>
+        <div class="seg seg-sm" role="tablist" aria-label="Compared policy" id="cmp-tabs"></div>
+      </div>
+      <video id="cmp-video" class="ctl" muted loop playsinline preload="metadata"></video>
+      <p class="player-cap" id="cmp-cap"></p>
+    </div>
+
+    <div class="pair">
+      <h3>Out-of-distribution trials</h3>
+      <p class="prose">We additionally run T4CT under conditions absent from the demonstrations, without further training, including unseen cube colors, dim or side lighting, additional objects, and a different cover. Each condition was run only a few times, so the clips are qualitative examples rather than success rates.</p>
+    </div>
+    <div class="card player" id="ood-player">
+      <div class="player-top">
+        <div class="seg" role="tablist" aria-label="Changed condition" id="ood-tabs">
+          <button role="tab" aria-selected="true" data-clip="ood_restore">Restore</button>
+          <button role="tab" aria-selected="false" data-clip="ood_press">Press</button>
+          <button role="tab" aria-selected="false" data-clip="ood_recall">Recall</button>
+        </div>
+      </div>
+      <video id="ood-video" class="ctl" muted loop playsinline preload="metadata"></video>
+      <p class="player-cap" id="ood-cap"></p>
+    </div>
+
+    <h3 class="h3">Failure cases</h3>
+    <div class="fails">
+      <figure><video src="static/videos/fail_restore.mp4" poster="static/videos/fail_restore.jpg" class="ctl" muted loop playsinline preload="none"></video><figcaption><b>Restore</b> with the cubes initially placed beside the taped slots. Only the red cube is returned.</figcaption></figure>
+      <figure><video src="static/videos/fail_recall.mp4" poster="static/videos/fail_recall.jpg" class="ctl" muted loop playsinline preload="none"></video><figcaption><b>Recall</b> under dim lighting. The arm grasps the purple cube adjacent to the cued red cube.</figcaption></figure>
+    </div>
+    <div class="pair">
+      <h3>Limitations</h3>
+      <div>
+        <p class="prose">Cube positions off the slots and dim lighting are not covered by the demonstrations. More broadly, our evaluation is limited to static tabletop tasks in which the cue is clearly presented early in the episode.</p>
+        <details class="more">
+          <summary><span class="when-closed">Show more</span><span class="when-open">Show less</span></summary>
+          <div class="more-body">
+            <p class="prose">Under a moving camera, or with cues that are partial, noisy, or unavailable until the robot actively seeks them, a single remembered estimate may be brittle. We leave these settings to future work.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== CITATION ============================== -->
+<section class="section alt" id="citation">
+  <div class="wrap narrow">
+    <p class="label">Citation</p>
+    <h2>BibTeX</h2>
+    <div class="bib card">
+      <button class="copy" id="copy-bib" type="button">Copy</button>
+<pre id="bibtex"><!-- release:bibtex -->@article{na2026t4ct,
+  title   = {{T4CT}: Learning to Act from Test-Time Associative Memory},
+  author  = {Na, Youngju and Lee, Sangmin and Yang, Taegeun and Kim, Taeyeon and
+             Lee, Sebin and Lee, Jumin and Cho, Yoonki and Yoon, Sung-Eui},
+  journal = {arXiv preprint arXiv:2611.40505},
+  year    = {2026}
+}<!-- /release:bibtex --></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <p>T4CT: Learning to Act from Test-Time Associative Memory · KAIST</p>
+    <p><a href="#top">Back to top ↑</a></p>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Enlarged figure">
+  <div class="lb-inner" id="lb-inner">
+    <button type="button" class="lb-close" id="lb-close" aria-label="Close figure">Close ×</button>
+  </div>
+</dialog>
+
+<script src="static/data/memrepr.js"></script>
+<script src="static/data/shortcut.js"></script>
+<script src="static/js/main.js"></script>
+</body>
+</html>
