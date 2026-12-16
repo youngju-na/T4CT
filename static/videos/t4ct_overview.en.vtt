@@ -1,0 +1,247 @@
+WEBVTT
+
+00:00:03.350 --> 00:00:07.090
+Some robot tasks cannot be solved
+from the current view alone.
+
+00:00:07.090 --> 00:00:10.470
+Here, a cue is shown,
+then hidden under a cup.
+
+00:00:10.750 --> 00:00:14.250
+When the cubes appear, the
+same view fits every cue.
+
+00:00:14.250 --> 00:00:18.730
+The task is perceptually aliased,
+and memory has to make the decision.
+
+00:00:19.350 --> 00:00:22.470
+Memory-based policies
+keep the past in a memory,
+
+00:00:22.470 --> 00:00:25.600
+and pass it to a
+flow-matching action expert.
+
+00:00:26.350 --> 00:00:30.450
+But does the action follow the memory?
+When we swap the stored memory on a
+
+00:00:30.450 --> 00:00:34.750
+real robot, the arm usually
+still reaches the original cube.
+
+00:00:35.950 --> 00:00:40.230
+A flow-matching expert turns
+noise into an action step by step.
+
+00:00:40.230 --> 00:00:43.830
+Its early, high-noise steps
+tend to choose the action mode,
+
+00:00:43.830 --> 00:00:46.550
+and later steps refine the trajectory.
+
+00:00:47.350 --> 00:00:50.770
+In training, the expert
+also sees the interpolant:
+
+00:00:50.770 --> 00:00:53.160
+the demonstration mixed with noise.
+
+00:00:53.160 --> 00:00:56.940
+Unless the noise is high, it
+already reveals the chosen cube,
+
+00:00:56.940 --> 00:00:59.900
+81 percent of the time at half noise.
+
+00:01:00.200 --> 00:01:03.110
+The current observation reveals it too.
+
+00:01:03.110 --> 00:01:05.300
+Two frames after the cubes appear,
+
+00:01:05.300 --> 00:01:10.320
+the arm has started to move, and the
+observation identifies the cube 97
+
+00:01:10.320 --> 00:01:11.950
+percent of the time.
+
+00:01:12.300 --> 00:01:16.050
+So memory lowers the training
+loss mainly in a narrow window:
+
+00:01:16.050 --> 00:01:19.330
+the first frames, at high
+noise. Yet at test time,
+
+00:01:19.330 --> 00:01:21.330
+the choice is made right there.
+
+00:01:22.350 --> 00:01:26.930
+With only two modes, the interpolant
+reveals the target even earlier.
+
+00:01:26.930 --> 00:01:31.280
+If one target is more common,
+memory helps only on the rarer one.
+
+00:01:31.280 --> 00:01:33.900
+Both leave memory less
+to gain in training,
+
+00:01:33.900 --> 00:01:36.850
+while the choice at test
+time still rests on it.
+
+00:01:37.950 --> 00:01:40.440
+T4CT builds on test-time training.
+
+00:01:40.440 --> 00:01:44.700
+A memory is kept in fast weights
+inside the vision-language model.
+
+00:01:44.900 --> 00:01:47.690
+Each frame becomes keys and values,
+
+00:01:47.690 --> 00:01:51.600
+written into the fast weights by a
+regression that also keeps a decayed copy
+
+00:01:51.600 --> 00:01:53.100
+of what is stored.
+
+00:01:53.400 --> 00:01:56.670
+To recall, learned queries
+look at the current view,
+
+00:01:56.670 --> 00:02:00.180
+and read the fast weights to
+retrieve features of earlier frames,
+
+00:02:00.180 --> 00:02:02.020
+such as the hidden cue.
+
+00:02:02.750 --> 00:02:06.940
+To train this memory, a light readout
+decoder predicts the action from the
+
+00:02:06.940 --> 00:02:09.750
+current observation and
+the retrieved memory,
+
+00:02:09.750 --> 00:02:11.650
+without the interpolant.
+
+00:02:11.900 --> 00:02:15.520
+Its error flows back through the
+reads and the earlier writes,
+
+00:02:15.520 --> 00:02:18.820
+so the memory learns what
+to store and how to read it.
+
+00:02:19.550 --> 00:02:23.650
+With a wrong memory, the readout
+loss rises whatever the noise level,
+
+00:02:23.650 --> 00:02:25.960
+and stays higher in the next frames:
+
+00:02:25.960 --> 00:02:28.670
+a dense, clean signal for the memory.
+
+00:02:29.450 --> 00:02:32.440
+The same prediction
+also starts the flow.
+
+00:02:32.440 --> 00:02:36.000
+Generation begins from the readout
+prediction plus a little noise,
+
+00:02:36.000 --> 00:02:39.570
+so the expert refines a
+mode that is already chosen.
+
+00:02:39.900 --> 00:02:44.890
+On RMBench, the readout prediction
+alone reaches 30.9 percent,
+
+00:02:44.890 --> 00:02:51.030
+a flow from Gaussian noise 35.3,
+and a flow from the readout 78.4.
+
+00:02:51.750 --> 00:02:55.700
+On the real robot, the arm now
+follows the swapped memory.
+
+00:02:56.650 --> 00:02:59.390
+We trace the cue from memory to action.
+
+00:02:59.390 --> 00:03:03.600
+In both policies, the stored memory and
+the retrieved read separate the five
+
+00:03:03.600 --> 00:03:05.030
+cue colors.
+
+00:03:05.300 --> 00:03:08.940
+The actions differ. With
+memory-conditioned flow matching,
+
+00:03:08.940 --> 00:03:12.000
+39 percent of actions
+reach the cued cube.
+
+00:03:12.000 --> 00:03:14.850
+With T4CT, 96 percent do.
+
+00:03:15.100 --> 00:03:19.220
+For the baseline, a new noise sample
+changes the target more often than a new
+
+00:03:19.220 --> 00:03:22.730
+memory. For T4CT, the memory decides.
+
+00:03:23.500 --> 00:03:31.220
+In simulation, T4CT averages 85.6 percent
+on MIKASA-Robo-VLA and 78.4 percent
+
+00:03:31.220 --> 00:03:35.850
+on RMBench, matching or
+exceeding prior memory methods.
+
+00:03:36.550 --> 00:03:41.170
+On a real dual-arm robot, T4CT puts both
+cubes back in their original slots in
+
+00:03:41.170 --> 00:03:43.680
+23 of 24 trials.
+
+00:03:44.850 --> 00:03:48.810
+In Press by Hidden Digits, each button
+must be pressed as many times as a
+
+00:03:48.810 --> 00:03:53.800
+digit shown earlier. T4CT
+succeeds in 13 of 18 trials.
+
+00:03:55.150 --> 00:03:59.750
+In Recall the Hidden Color, it picks the
+cube matching the hidden cue in 19 of
+
+00:03:59.750 --> 00:04:01.330
+20 trials.
+
+00:04:04.150 --> 00:04:08.300
+Some trials outside the demonstrated
+conditions also succeed,
+
+00:04:08.300 --> 00:04:10.680
+such as new cube colors, dim light,
+
+00:04:10.680 --> 00:04:12.880
+and other objects on the table.
